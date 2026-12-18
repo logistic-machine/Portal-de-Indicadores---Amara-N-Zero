@@ -1,0 +1,233 @@
+/*
+  PROJETO INDICADORES — Medidas DAX WMS
+  Uso: copiar cada medida para o Power BI Desktop.
+  Observação: os nomes abaixo seguem as tabelas/colunas observadas no XLSM.
+  Se o PBIX tiver renomeado alguma coluna, ajuste somente a referência entre [].
+*/
+
+/* =========================
+   ENTRADA / INBOUND
+   ========================= */
+
+[Entrada - Itens] =
+COUNTROWS('ENTRADA')
+
+[Entrada - Documentos] =
+DISTINCTCOUNT('ENTRADA'[Documento])
+
+[Entrada - Documentos WMS] =
+DISTINCTCOUNT('ENTRADA'[Documento WMS])
+
+[Entrada - Recebimentos] =
+DISTINCTCOUNT('ENTRADA'[Doc. Recebimento])
+
+[Entrada - Quantidade] =
+SUM('ENTRADA'[Quantidade]) -
+
+[Entrada - Valor] =
+SUM('ENTRADA'[Valor]) - SAP 
+
+Status Entrada = 
+IF(
+ISBLANK('ENTRADA'[Doc. Recebimento]), 
+"PENDENTE DOC REC",    
+"DOC REC OK"
+)
+
+[Entrada - Documentos Pendentes] = 
+CALCULATE(
+    [Entrada - Documentos],
+    KEEPFILTERS('ENTRADA'[Status Entrada] = "PENDENTE DOC REC")
+)
+
+[Entrada - Documentos OK] =
+CALCULATE(
+    [Entrada - Documentos],
+    KEEPFILTERS('ENTRADA'[STATUS ENTRADA] = "DOC REC OK") 
+)
+
+[Entrada - % Documentos OK] =
+DIVIDE([Entrada - Documentos OK], [Entrada - Documentos])
+
+
+/* =========================
+   SLA DE RECEBIMENTO
+   ========================= */
+
+[Recebimento - Registros] =
+DISTINCTCOUNT('TEMPO DE ENTRADA'[Doc. Recebimento])
+
+[Recebimento - Tempo Médio h] =
+AVERAGE('TEMPO DE ENTRADA'[Tempo Total Entrada])
+
+[Recebimento - Tempo Mediano h] =
+MEDIAN('TEMPO DE ENTRADA'[Tempo Total Entrada])
+
+[Recebimento - Dentro SLA] =
+CALCULATE(
+    [Recebimento - Registros],
+    KEEPFILTERS('TEMPO DE ENTRADA'[Status] = "Ok")
+)
+
+[Recebimento - Fora SLA] =
+CALCULATE(
+    [Recebimento - Registros],
+    KEEPFILTERS('TEMPO DE ENTRADA'[Status] = "Excedeu")
+)
+
+[Recebimento - % SLA] =
+DIVIDE([Recebimento - Dentro SLA], [Recebimento - Registros])
+
+/* =========================
+   SAÍDA / OUTBOUND
+   ========================= */
+
+[Saída - Itens] =
+COUNTROWS('SAÍDA')
+
+[Saída - Documentos] =
+DISTINCTCOUNT('SAÍDA'[Documento])
+
+[Saída - Documentos WMS] =
+DISTINCTCOUNT('SAÍDA'[Documento WMS])
+
+[Saída - Ondas] =
+DISTINCTCOUNT('SAÍDA'[Onda Separação])
+
+[Saída - Quantidade] =
+SUM('SAÍDA'[Quantidade])
+
+Status saída = 
+
+IF(
+    ISBLANK('SAÍDA'[Data Entrada]), 
+    "Expedição Pendente", 
+    "Expedido")   Tempo de Criação do Pedido = TODAY() - 'SAÍDA'[Data Emissão]
+
+    Tempo de Criação do Pedido = TODAY() - 'SAÍDA'[Data Emissão]
+
+    [Saída - Expedidos] =
+    CALCULATE(
+    [Saída - Documentos],
+     KEEPFILTERS('SAÍDA'[STATUS DE SAIDA] = "EXPEDIDO") 
+    )
+
+    [Saída - Expedição Pendente] =
+    CALCULATE(
+    [Saída - Documentos],
+    KEEPFILTERS('SAÍDA'[STATUS DE SAIDA] = "EXPEDIÇÃO PENDENTE")
+        )
+
+[Saída - % Expedido] =
+DIVIDE([Saída - Expedidos], [Saída - Documentos])
+
+[Saída - Documentos sem Onda] =
+CALCULATE(
+    [Saída - Documentos],
+    KEEPFILTERS('SAÍDA'[DOCUMENTOS SEM ONDA] = "ONDA PENDENTE")
+)
+
+[Saída - Atrasados acima de 7 dias] =
+CALCULATE(
+    [Saída - Documentos],
+    KEEPFILTERS('SAÍDA'[STATUS ATRASO] <> "ATÉ 7 DIAS") - NÃO FAZ SENTIDO (PERGUNTAR A MARCUS)
+)
+
+[Saída - % acima de 7 dias] =
+DIVIDE([Saída - Atrasados acima de 7 dias], [Saída - Documentos]) - NÃO FAZ SENTIDO (PERGUNTAR A MARCUS)
+
+/* =========================
+   SLA DE EXPEDIÇÃO
+   ========================= */
+
+[Expedição - Ondas] =
+DISTINCTCOUNT('TEMPO DE SAIDA'[Num. Onda])
+
+[Expedição - Tempo Médio h] =
+AVERAGE('TEMPO DE SAIDA'[Tempo Total Expedição Núm])
+
+[Expedição - Tempo Mediano h] =
+MEDIAN('TEMPO DE SAIDA'[Tempo Total Expedição Núm])
+
+[Expedição - Dentro SLA] =
+CALCULATE(
+    [Expedição - Ondas],
+    KEEPFILTERS('TEMPO DE SAIDA'[Status] = "Ok")
+)
+
+[Expedição - Fora SLA] =
+CALCULATE(
+    [Expedição - Ondas],
+    KEEPFILTERS('TEMPO DE SAIDA'[Status] = "Excedeu")
+)
+
+[Expedição - % SLA] =
+DIVIDE([Expedição - Dentro SLA], [Expedição - Ondas])
+
+/* =========================
+   TAREFAS / PRODUTIVIDADE
+   ========================= */
+
+[Tarefas - Total] =
+DISTINCTCOUNT('TAREFAS'[Num. Tarefa])
+
+[Tarefas - Finalizadas] =
+CALCULATE(
+    [Tarefas - Total],
+    KEEPFILTERS('TAREFAS'[Status] = "Finalizada")
+)
+
+[Tarefas - Pendentes] =
+CALCULATE(
+    [Tarefas - Total],
+    KEEPFILTERS('TAREFAS'[Status] IN {"Disponível", "Iniciada", "Enviada"})
+)
+
+[Tarefas - Canceladas] =
+CALCULATE(
+    [Tarefas - Total],
+    KEEPFILTERS('TAREFAS'[Status] = "Cancelada")
+)
+
+[Tarefas - Qtde Solicitada] =
+SUM('TAREFAS'[Qtde Solicitada])
+
+[Tarefas - Qtde Atendida] =
+SUM('TAREFAS'[Qtde Atendida])
+
+[Tarefas - % Atendimento] =
+DIVIDE([Tarefas - Qtde Atendida], [Tarefas - Qtde Solicitada])
+
+[Tarefas - Tempo Execução h] =
+SUM('TAREFAS'[TEMPO DE EXECUÇÃO]) - 
+
+[Tarefas - Produtividade Qtde/h] =
+DIVIDE([Tarefas - Qtde Atendida], [Tarefas - Tempo Execução h])
+
+/* =========================
+   ENDEREÇOS / OCUPAÇÃO
+   ========================= */
+
+[Endereço - Total] =
+DISTINCTCOUNT('ENDEREÇOS'[Endereço])
+
+[Endereço - Livres] =
+CALCULATE(
+    [Endereço - Total],
+    KEEPFILTERS('ENDEREÇOS'[Disponíbilidade] = "Livre")
+)
+
+[Endereço - Ocupados] =
+CALCULATE(
+    [Endereço - Total],
+    KEEPFILTERS('ENDEREÇOS'[Disponíbilidade] = "Ocupado")
+)
+
+[Endereço - Ocupação %] =
+DIVIDE([Endereço - Ocupados], [Endereço - Total])
+
+[Endereço - Bloqueados] =
+CALCULATE(
+    [Endereço - Total],
+    KEEPFILTERS('ENDEREÇOS'[Status] = "Bloqueado")
+)
